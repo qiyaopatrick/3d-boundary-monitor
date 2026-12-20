@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<title>3D Boundary Monitor</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111a2b;--line:#263650;--cyan:#52d9ff;--red:#ff586d;--green:#62e6a5}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0%,#172943 0,#080d18 55%);color:#eef6ff;font:15px system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:850px;margin:auto;padding:22px 16px 36px}
+header{text-align:center;margin:8px 0 18px}
+h1{font-size:clamp(24px,5vw,34px);margin:0 0 6px;letter-spacing:.04em}
+.sub{color:#9db0ca;font-size:13px}
+.card{background:#101a2bde;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 12px 32px #0005}
+.scene{height:300px;display:grid;place-items:center;overflow:hidden;position:relative}
+svg{width:min(100%,440px);height:100%;overflow:visible}
+.axis{font-size:12px;fill:#9db0ca}
+.status{font-weight:700;text-align:center;padding:10px;border-radius:12px;background:#123126;color:var(--green)}
+.status.out{background:#3b1721;color:#ff8b9a;animation:pulse .8s infinite alternate}
+@keyframes pulse{to{filter:brightness(1.5)}}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.metric{background:#0b1321;border:1px solid #24344c;border-radius:12px;padding:12px;text-align:center}
+.metric small{display:block;color:#91a6c3;font-size:12px}
+.metric strong{font-size:22px;font-variant-numeric:tabular-nums}
+.controls{display:flex;flex-wrap:wrap;gap:9px}
+button{border:0;border-radius:12px;padding:12px 15px;font:inherit;font-weight:700;background:var(--cyan);color:#06111c;cursor:pointer}
+button.secondary{background:#263750;color:#eaf4ff}
+button.danger{background:#522331;color:#ffdce1}
+label{display:block;color:#a9bad2;font-size:13px;margin-bottom:6px}
+input{width:100%;background:#091321;color:white;border:1px solid #31435e;border-radius:9px;padding:10px;font:inherit}
+.dimensions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.note{color:#a7b8d0;font-size:13px;line-height:1.55}
+footer{color:#7488a5;text-align:center;font-size:12px;margin-top:18px}
+@media(max-width:480px){.scene{height:250px}.card{padding:13px}.grid{gap:6px}.metric{padding:10px 5px}.metric strong{font-size:19px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>3D BOUNDARY MONITOR</h1>
+  <div class="sub">手機動作感測 · 虛擬長方體邊界監測</div>
+</header>
+
+<section class="card">
+  <div id="status" class="status">尚未啟動感測器</div>
+  <div class="scene">
+    <svg viewBox="0 0 440 300" role="img" aria-label="3D 虛擬長方體與手機位置">
+      <g stroke="#52d9ff" stroke-width="2" fill="#52d9ff" fill-opacity=".035">
+        <path d="M100 92 L275 92 L345 140 L170 140 Z M100 92 L100 210 L170 258 L170 140 M170 258 L345 258 L345 140 M275 92 L275 210 L345 258 M100 210 L275 210 L345 258" fill="none"/>
+        <path d="M100 92 L275 92 L275 210 L100 210 Z" stroke-opacity=".35" stroke-dasharray="5 6"/>
+      </g>
+      <g class="axis"><text x="280" y="82">X</text><text x="354" y="139">Y</text><text x="86" y="88">Z</text></g>
+      <g id="marker">
+        <circle id="halo" cx="222" cy="175" r="16" fill="#52d9ff" opacity=".22"/>
+        <circle id="dot" cx="222" cy="175" r="7" fill="#52d9ff" stroke="#fff" stroke-width="2"/>
+      </g>
+      <text x="220" y="285" text-anchor="middle" class="axis">示意位置（非精密室內定位）</text>
+    </svg>
+  </div>
+  <div class="grid">
+    <div class="metric"><small>X 軸</small><strong id="xval">0.00</strong></div>
+    <div class="metric"><small>Y 軸</small><strong id="yval">0.00</strong></div>
+    <div class="metric"><small>Z 軸</small><strong id="zval">0.00</strong></div>
+  </div>
+</section>
+
+<section class="card">
+  <h3 style="margin:0 0 12px">長方體尺寸（公尺）</h3>
+  <div class="dimensions">
+    <div><label for="sx">X 半寬</label><input id="sx" type="number" min=".1" max="20" step=".1" value="1"></div>
+    <div><label for="sy">Y 半寬</label><input id="sy" type="number" min=".1" max="20" step=".1" value="1"></div>
+    <div><label for="sz">Z 半高</label><input id="sz" type="number" min=".1" max="20" step=".1" value="1"></div>
+  </div>
+  <p class="note">目前以起始點為中心，X/Y/Z 各自設定正負方向的容許距離。</p>
+  <div class="controls">
+    <button id="start">啟動感測器</button>
+    <button id="reset" class="secondary">位置歸零</button>
+    <button id="stop" class="danger">停止</button>
+  </div>
+</section>
+
+<section class="card">
+  <h3 style="margin:0 0 8px">使用提醒</h3>
+  <p class="note">這是感測器概念原型。手機加速度計只能估算短時間的相對移動；把加速度換算成位置會快速累積誤差，因此不能可靠判斷真實距離，也不能保證超出實際空間邊界時才警告。請先在安全、空曠的位置小幅測試。iPhone Safari 需要 HTTPS，並在按下「啟動感測器」後允許動作與方向感測器權限。</p>
+</section>
+<footer>Prototype · 建議使用 iPhone Safari 開啟</footer>
+</main>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let running=false, last=0, pos=[0,0,0], vel=[0,0,0], alertOn=false, audioCtx=null;
+ const status=$('status');
+ function bounds(){return [+$('sx').value||1,+$('sy').value||1,+$('sz').value||1].map(v=>Math.max(.1,v))}
+ function paint(){
+   ['xval','yval','zval'].forEach((id,i)=>$(id).textContent=pos[i].toFixed(2));
+   const b=bounds(), outside=pos.some((v,i)=>Math.abs(v)>b[i]);
+   status.textContent=outside?'⚠ 超出虛擬長方體邊界':'● 位於虛擬長方體範圍內';
+   status.classList.toggle('out',outside);
+   const px=220+pos[0]*55+pos[1]*28, py=175-pos[2]*55+pos[1]*19;
+   $('dot').setAttribute('cx',px); $('dot').setAttribute('cy',py);
+   $('halo').setAttribute('cx',px); $('halo').setAttribute('cy',py);
+   if(outside&&!alertOn){beep(); if(navigator.vibrate) navigator.vibrate([180,100,180]);}
+   alertOn=outside;
+ }
+ function beep(){
+   try{
+     audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+     const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+     osc.frequency.value=880; gain.gain.value=.12;
+     osc.connect(gain); gain.connect(audioCtx.destination);
+     osc.start(); osc.stop(audioCtx.currentTime+.18);
+   }catch(e){}
+ }
+ function motion(e){
+   if(!running)return;
+   const now=performance.now(), dt=last?Math.min((now-last)/1000,.05):0; last=now;
+   const a=e.acceleration;
+   if(!a || a.x===null || a.y===null || a.z===null){
+     status.textContent='此瀏覽器未提供線性加速度資料'; return;
+   }
+   const raw=[a.x,a.y,a.z];
+   raw.forEach((v,i)=>{
+     const corrected=Math.abs(v)<.22?0:v;
+     vel[i]=(vel[i]+corrected*dt)*Math.pow(.985,dt*60);
+     pos[i]+=vel[i]*dt;
+   });
+   paint();
+ }
+ async function start(){
+   if(!window.isSecureContext){status.textContent='需要 HTTPS 網址才能啟用 iPhone 感測器';return;}
+   try{
+     if(typeof DeviceMotionEvent==='undefined'){status.textContent='此瀏覽器不支援動作感測器';return;}
+     if(typeof DeviceMotionEvent.requestPermission==='function'){
+       const permission=await DeviceMotionEvent.requestPermission();
+       if(permission!=='granted'){status.textContent='未取得感測器權限';return;}
+     }
+     window.addEventListener('devicemotion',motion);
+     running=true; last=0; status.textContent='感測器已啟動，請小幅移動手機測試';
+     if(audioCtx&&audioCtx.state==='suspended') await audioCtx.resume();
+   }catch(err){status.textContent='啟動失敗：'+err.message;}
+ }
+ function reset(){pos=[0,0,0];vel=[0,0,0];last=0;alertOn=false;paint();}
+ function stop(){running=false;window.removeEventListener('devicemotion',motion);status.textContent='感測器已停止';}
+ $('start').addEventListener('click',start);
+ $('reset').addEventListener('click',reset);
+ $('stop').addEventListener('click',stop);
+ ['sx','sy','sz'].forEach(id=>$(id).addEventListener('change',paint));
+ paint();
+})();
+</script>
+</body>
+</html>
